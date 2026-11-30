@@ -6,14 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -707,7 +705,7 @@ func (m *Mods) resolveModel(cfg *Config) (API, Model, error) {
 			continue
 		}
 		for name, mod := range api.Models {
-			if name == cfg.Model || slices.Contains(mod.Aliases, cfg.Model) {
+			if name == cfg.Model || containsString(mod.Aliases, cfg.Model) {
 				cfg.Model = name
 				break
 			}
@@ -722,7 +720,7 @@ func (m *Mods) resolveModel(cfg *Config) (API, Model, error) {
 			return API{}, Model{}, modsError{
 				err: newUserErrorf(
 					"Available models are: %s",
-					strings.Join(slices.Collect(maps.Keys(api.Models)), ", "),
+					strings.Join(sortedModelNames(api.Models), ", "),
 				),
 				reason: fmt.Sprintf(
 					"The API endpoint %s does not contain the model %s",
