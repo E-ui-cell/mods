@@ -14,7 +14,6 @@ The console fallback does not provide a native interactive TUI on Windows 7. It 
 
 The current root `go.mod` still declares Go 1.25.0. Its dependency graph also includes modules that require newer Go versions, including:
 
-- Anthropic SDK v1.26.0 (Go 1.23)
 - OpenAI Go SDK v1.12.0 (Go 1.21)
 - MCP Go v0.45.0 (Go 1.23)
 - Bubble Tea v1.3.10 and the current Charm UI stack (newer than Go 1.20)
@@ -27,6 +26,9 @@ The current root `go.mod` still declares Go 1.25.0. Its dependency graph also in
 Changing only the root `go` directive cannot make those modules Go 1.20-compatible.
 
 ## Provider implementation constraint
+
+The Anthropic provider is intentionally excluded from this branch, along with its SDK dependency. Remaining provider integrations retain Mods' existing adapter architecture.
+
 
 Do not write replacement provider clients or protocols to make Windows 7 compile. No custom HTTP/SSE handling, provider authentication flows, request protocols, or copied SDK implementations.
 
