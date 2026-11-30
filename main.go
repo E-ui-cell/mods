@@ -2,7 +2,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -79,7 +78,43 @@ var (
 		Example:       randomExample(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			config.Prefix = removeWhitespace(strings.Join(args, " "))
-
+			if config.Dirs {
+				if len(args) > 0 {
+					switch args[0] {
+					case "config":
+						fmt.Println(filepath.Dir(config.SettingsPath))
+						return nil
+					case "cache":
+						fmt.Println(config.CachePath)
+						return nil
+					}
+				}
+				fmt.Printf("Configuration: %s\n", filepath.Dir(config.SettingsPath))
+				fmt.Printf("%8sCache: %s\n", "", config.CachePath)
+				return nil
+			}
+			if config.Settings {
+				c, err := editor.Cmd("mods", config.SettingsPath)
+				if err != nil {
+					return modsError{err: err, reason: "Could not edit your settings file."}
+				}
+				c.Stdin = os.Stdin
+				c.Stdout = os.Stdout
+				c.Stderr = os.Stderr
+				if err := c.Run(); err != nil {
+					return modsError{err, fmt.Sprintf(
+						"Missing %s.",
+						stderrStyles().InlineCode.Render("$EDITOR"),
+					)}
+				}
+				if !config.Quiet {
+					fmt.Fprintln(os.Stderr, "Wrote config file to:", config.SettingsPath)
+				}
+				return nil
+			}
+			if config.ResetSettings {
+				return resetSettings()
+			}
 		if legacyWindowsConsole() && !config.Raw {
 			config.Raw = true
 			fmt.Fprintln(os.Stderr, "Windows console has no virtual-terminal support; using non-interactive output.")
@@ -137,51 +172,6 @@ var (
 				return *mods.Error
 			}
 
-			if config.Dirs {
-				if len(args) > 0 {
-					switch args[0] {
-					case "config":
-						fmt.Println(filepath.Dir(config.SettingsPath))
-						return nil
-					case "cache":
-						fmt.Println(config.CachePath)
-						return nil
-					}
-				}
-				fmt.Printf("Configuration: %s\n", filepath.Dir(config.SettingsPath))
-				//nolint:mnd
-				fmt.Printf("%*sCache: %s\n", 8, " ", config.CachePath)
-				return nil
-			}
-
-			if config.Settings {
-				c, err := editor.Cmd("mods", config.SettingsPath)
-				if err != nil {
-					return modsError{
-						err:    err,
-						reason: "Could not edit your settings file.",
-					}
-				}
-				c.Stdin = os.Stdin
-				c.Stdout = os.Stdout
-				c.Stderr = os.Stderr
-				if err := c.Run(); err != nil {
-					return modsError{err, fmt.Sprintf(
-						"Missing %s.",
-						stderrStyles().InlineCode.Render("$EDITOR"),
-					)}
-				}
-
-				if !config.Quiet {
-					fmt.Fprintln(os.Stderr, "Wrote config file to:", config.SettingsPath)
-				}
-				return nil
-			}
-
-			if config.ResetSettings {
-				return resetSettings()
-			}
-
 			if mods.Input == "" && isNoArgs() {
 				return modsError{
 					reason: "You haven't provided any prompt input.",
@@ -204,16 +194,7 @@ var (
 				return listConversations(config.Raw)
 			}
 
-			if config.MCPList {
-				mcpList()
-				return nil
-			}
 
-			if config.MCPListTools {
-				ctx, cancel := context.WithTimeout(cmd.Context(), config.MCPTimeout)
-				defer cancel()
-				return mcpListTools(ctx)
-			}
 
 			if len(config.Delete) > 0 {
 				return deleteConversations()
@@ -288,9 +269,6 @@ func initFlags() {
 	flags.BoolVar(&config.ListRoles, "list-roles", config.ListRoles, stdoutStyles().FlagDesc.Render(help["list-roles"]))
 	flags.StringVar(&config.Theme, "theme", "charm", stdoutStyles().FlagDesc.Render(help["theme"]))
 	flags.BoolVarP(&config.openEditor, "editor", "e", false, stdoutStyles().FlagDesc.Render(help["editor"]))
-	flags.BoolVar(&config.MCPList, "mcp-list", false, stdoutStyles().FlagDesc.Render(help["mcp-list"]))
-	flags.BoolVar(&config.MCPListTools, "mcp-list-tools", false, stdoutStyles().FlagDesc.Render(help["mcp-list-tools"]))
-	flags.StringArrayVar(&config.MCPDisable, "mcp-disable", nil, stdoutStyles().FlagDesc.Render(help["mcp-disable"]))
 	flags.Lookup("prompt").NoOptDefVal = "-1"
 	flags.SortFlags = false
 
@@ -319,8 +297,6 @@ func initFlags() {
 		config.FormatText[config.FormatAs] = defaultConfig().FormatText[config.FormatAs]
 	}
 
-	if config.MCPTimeout == 0 {
-		config.MCPTimeout = defaultConfig().MCPTimeout
 	}
 
 	rootCmd.MarkFlagsMutuallyExclusive(
@@ -333,9 +309,18 @@ func initFlags() {
 		"continue",
 		"continue-last",
 		"reset-settings",
-		"mcp-list",
-		"mcp-list-tools",
 	)
+}
+
+func isStaticCommand(args []string) bool {
+	for _, arg := range args {
+		flag := strings.SplitN(arg, "=", 2)[0]
+		switch flag {
+		case "--dirs", "--settings", "--reset-settings", "--list-roles":
+			return true
+		}
+	}
+	return false
 }
 
 func main() {
@@ -354,7 +339,7 @@ func main() {
 	// XXX: this must come after creating the config.
 	initFlags()
 
-	if !isCompletionCmd(os.Args) && !isManCmd(os.Args) && !isVersionOrHelpCmd(os.Args) {
+	if !isCompletionCmd(os.Args) && !isManCmd(os.Args) && !isVersionOrHelpCmd(os.Args) && !isStaticCommand(os.Args) {
 		db, err = openDB(filepath.Join(config.CachePath, "conversations", "mods.db"))
 		if err != nil {
 			handleError(modsError{err, "Could not open database."})
@@ -398,13 +383,15 @@ func main() {
 
 	if err := rootCmd.Execute(); err != nil {
 		handleError(err)
-		_ = db.Close()
+		if db != nil {
+			_ = db.Close()
+		}
 		os.Exit(1)
 	}
 }
 
 func maybeWriteMemProfile() {
-	if !memprofile {
+	if !memprofile || db == nil {
 		return
 	}
 
@@ -778,8 +765,6 @@ func isNoArgs() bool {
 		!config.ShowHelp &&
 		!config.List &&
 		!config.ListRoles &&
-		!config.MCPList &&
-		!config.MCPListTools &&
 		!config.Dirs &&
 		!config.Settings &&
 		!config.ResetSettings
