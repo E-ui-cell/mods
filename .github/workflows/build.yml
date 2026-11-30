@@ -38,9 +38,22 @@ jobs:
 
       - name: Build and test
         run: |
-          go build -v ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test -v -timeout=60s ./...
+          go build -v ./... 2>&1 | Tee-Object -FilePath build-test.log
+          $buildExit = $LASTEXITCODE
+          if ($buildExit -ne 0) { exit $buildExit }
+
+          go test -v -timeout=60s ./... 2>&1 | Tee-Object -Append -FilePath build-test.log
+          $testExit = $LASTEXITCODE
+          if ($testExit -ne 0) { exit $testExit }
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows7-build-diagnostics
+          path: build-test.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Windows Server startup smoke test
         shell: pwsh
