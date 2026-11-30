@@ -26,9 +26,23 @@ The current root `go.mod` still declares Go 1.25.0. Its dependency graph also in
 
 Changing only the root `go` directive cannot make those modules Go 1.20-compatible.
 
+## Provider implementation constraint
+
+Do not write replacement provider clients or protocols to make Windows 7 compile. No custom HTTP/SSE handling, provider authentication flows, request protocols, or copied SDK implementations.
+
+Keep the existing Mods provider architecture:
+
+- Provider-specific adapters live under `internal/<provider>`.
+- Adapters translate between Mods' shared request/message/stream types and a maintained upstream provider SDK.
+- The SDK owns provider transport, authentication and protocol details. Mods code is limited to the integration layer.
+
+Use compatible versions of those upstream SDKs where they exist. If a provider has no usable Go 1.20-compatible SDK, do not invent a replacement implementation. Treat that provider as a documented Windows 7 limitation until a supported SDK path exists.
+
+An Antigravity provider is a possible future addition, not a reason to build a bespoke provider stack. It must follow the same Mods adapter pattern and rely on a supported upstream client/SDK for the underlying service.
+
 ## Remaining work
 
-1. Add a separate Go 1.20 module file for the Windows 7 build, based on the compatible dependency set used by upstream Mods v1.5.0.
-2. Backport or replace the newer provider SDK integrations. MCP support will need to be backported or excluded from the Windows 7 build.
-3. Build with Go 1.20 for Windows and resolve actual compiler errors.
+1. Establish a Go 1.20-compatible dependency set for the UI, storage, and existing provider SDKs. Keep the main build configuration separate.
+2. Check whether a compatible upstream MCP SDK version exists. If not, document MCP as unavailable in the Windows 7 build rather than writing a custom MCP client.
+3. Build with Go 1.20 for Windows and resolve actual compiler errors without replacing provider SDKs with hand-written clients.
 4. Verify the executable and console fallback on Windows 7. No Windows 7 binary has been produced or tested yet.
