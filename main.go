@@ -80,6 +80,11 @@ var (
 		RunE: func(cmd *cobra.Command, args []string) error {
 			config.Prefix = removeWhitespace(strings.Join(args, " "))
 
+		if legacyWindowsConsole() && !config.Raw {
+			config.Raw = true
+			fmt.Fprintln(os.Stderr, "Windows console has no virtual-terminal support; using non-interactive output.")
+		}
+
 			opts := []tea.ProgramOption{}
 
 			if !isInputTTY() || config.Raw {
@@ -102,7 +107,7 @@ var (
 				config.Prefix = prompt
 			}
 
-			if (isNoArgs() || config.AskModel) && isInputTTY() {
+			if (isNoArgs() || config.AskModel) && isInputTTY() && !config.Raw {
 				if err := askInfo(); err != nil && err == huh.ErrUserAborted {
 					return modsError{
 						err:    err,
