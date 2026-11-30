@@ -13,7 +13,6 @@ import (
 
 	"github.com/charmbracelet/mods/internal/proto"
 	"github.com/charmbracelet/mods/internal/stream"
-	"github.com/openai/openai-go"
 )
 
 var _ stream.Client = &Client{}
@@ -164,16 +163,18 @@ func (c *Client) newRequest(ctx context.Context, method, url string, setters ...
 }
 
 func (c *Client) handleErrorResp(resp *http.Response) error {
-	// Print the response text
-	var errRes openai.Error
-	if err := json.NewDecoder(resp.Body).Decode(&errRes); err != nil {
-		return &openai.Error{
-			StatusCode: resp.StatusCode,
-			Message:    err.Error(),
-		}
+	var payload struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
 	}
-	errRes.StatusCode = resp.StatusCode
-	return &errRes
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return fmt.Errorf("Google API returned HTTP %d (could not decode error body: %w)", resp.StatusCode, err)
+	}
+	if payload.Error.Message == "" {
+		return fmt.Errorf("Google API returned HTTP %d", resp.StatusCode)
+	}
+	return fmt.Errorf("Google API returned HTTP %d: %s", resp.StatusCode, payload.Error.Message)
 }
 
 // Candidate represents a response candidate generated from the model.
