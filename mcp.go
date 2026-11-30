@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"iter"
-	"maps"
 	"os"
-	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -17,24 +15,34 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-func enabledMCPs() iter.Seq2[string, MCPServerConfig] {
-	return func(yield func(string, MCPServerConfig) bool) {
-		names := slices.Collect(maps.Keys(config.MCPServers))
-		slices.Sort(names)
-		for _, name := range names {
-			if !isMCPEnabled(name) {
-				continue
-			}
-			if !yield(name, config.MCPServers[name]) {
-				return
-			}
-		}
+type namedMCPServer struct {
+	name   string
+	server MCPServerConfig
+}
+
+func enabledMCPs() []namedMCPServer {
+	names := make([]string, 0, len(config.MCPServers))
+	for name := range config.MCPServers {
+		names = append(names, name)
 	}
+	sort.Strings(names)
+
+	servers := make([]namedMCPServer, 0, len(names))
+	for _, name := range names {
+		if !isMCPEnabled(name) {
+			continue
+		}
+		servers = append(servers, namedMCPServer{
+			name:   name,
+			server: config.MCPServers[name],
+		})
+	}
+	return servers
 }
 
 func isMCPEnabled(name string) bool {
-	return !slices.Contains(config.MCPDisable, "*") &&
-		!slices.Contains(config.MCPDisable, name)
+	return !containsString(config.MCPDisable, "*") &&
+		!containsString(config.MCPDisable, name)
 }
 
 func mcpList() {
@@ -65,7 +73,9 @@ func mcpTools(ctx context.Context) (map[string][]mcp.Tool, error) {
 	var mu sync.Mutex
 	var wg errgroup.Group
 	result := map[string][]mcp.Tool{}
-	for sname, server := range enabledMCPs() {
+	for _, entry := range enabledMCPs() {
+		sname := entry.name
+		server := entry.server
 		wg.Go(func() error {
 			serverTools, err := mcpToolsFor(ctx, sname, server)
 			if errors.Is(err, context.DeadlineExceeded) {
