@@ -1,10 +1,6 @@
 package proto
 
-import (
-	"testing"
-
-	"github.com/charmbracelet/x/exp/golden"
-)
+import "testing"
 
 func TestStringer(t *testing.T) {
 	messages := []Message{
@@ -47,5 +43,15 @@ func TestStringer(t *testing.T) {
 		},
 	}
 
-	golden.RequireEqual(t, []byte(Conversation(messages).String()))
+	const want = "**System**: you are a medieval king\n\n" +
+		"**User**: first 4 natural numbers\n\n" +
+		"**Assistant**: 1, 2, 3, 4\n\n" +
+		"\n> Ran tool: `myfunc`\n\n" +
+		"**User**: as a json array\n\n" +
+		"**Assistant**: [ 1, 2, 3, 4 ]\n\n" +
+		"**Assistant**: something from an assistant\n\n"
+
+	if got := Conversation(messages).String(); got != want {
+		t.Fatalf("Conversation.String() mismatch:\n got: %q\nwant: %q", got, want)
+	}
 }
