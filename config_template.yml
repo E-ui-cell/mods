@@ -222,15 +222,3 @@ apis:
         aliases: ["llama3.2-90b-vision"]
         max-input-chars: 392000 # 128K
         max-completion-tokens: 24500 # 8,192
-  agy:
-    command: agy
-    models:
-      gemini-3.8-flash-high:
-        aliases: ["agy-flash"]
-        max-input-chars: 392000
-      gemini-3.7-flash-high:
-        aliases: ["agy-flash-3.7"]
-        max-input-chars: 392000
-      gemini-3.1-pro-high:
-        aliases: ["agy-pro"]
-        max-input-chars: 794000
