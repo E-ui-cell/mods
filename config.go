@@ -29,8 +29,8 @@ const (
 )
 
 var help = map[string]string{
-	"api":               "OpenAI-compatible REST API (openai, localai, ...)",
-	"apis":              "Aliases and endpoints for OpenAI compatible REST API",
+	"api":               "Supported providers (gemini, agy, openai, groq)",
+	"apis":              "Provider endpoints and model aliases",
 	"http-proxy":        "HTTP proxy to use for API requests",
 	"model":             "Default model (gpt-3.5-turbo, gpt-4, ggml-gpt4all-j...)",
 	"ask-model":         "Ask which model to use via interactive prompt",
