@@ -29,7 +29,7 @@ const (
 )
 
 var help = map[string]string{
-	"api":               "Supported providers (gemini, agy, openai, groq)",
+	"api":               "Supported providers (gemini, openai, groq)",
 	"apis":              "Provider endpoints and model aliases",
 	"http-proxy":        "HTTP proxy to use for API requests",
 	"model":             "Default model (gpt-3.5-turbo, gpt-4, ggml-gpt4all-j...)",
@@ -91,7 +91,6 @@ type API struct {
 	Version   string           `yaml:"version"` // XXX: not used anywhere
 	BaseURL   string           `yaml:"base-url"`
 	Models    map[string]Model `yaml:"models"`
-	Command   string           `yaml:"command"`
 }
 
 // APIs is a type alias to allow custom YAML decoding.
