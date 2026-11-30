@@ -38,7 +38,14 @@ jobs:
 
       - name: Build and test
         run: |
-          go build -v ./... 2>&1 | Tee-Object -FilePath build-test.log
+          "=== selected Chroma module ===" | Tee-Object -FilePath build-test.log
+          go list -m -f '{{.Path}} {{.Version}} {{.GoVersion}}' github.com/alecthomas/chroma/v2 2>&1 | Tee-Object -Append -FilePath build-test.log
+          "=== why Chroma is selected ===" | Tee-Object -Append -FilePath build-test.log
+          go mod why -m github.com/alecthomas/chroma/v2 2>&1 | Tee-Object -Append -FilePath build-test.log
+          "=== compatible dependency graph entries ===" | Tee-Object -Append -FilePath build-test.log
+          go mod graph | Select-String 'chroma/v2|x/exp/ordered' | Tee-Object -Append -FilePath build-test.log
+
+          go build -v ./... 2>&1 | Tee-Object -Append -FilePath build-test.log
           $buildExit = $LASTEXITCODE
           if ($buildExit -ne 0) { exit $buildExit }
 
