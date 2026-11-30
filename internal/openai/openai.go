@@ -24,8 +24,11 @@ type Config struct {
 }
 
 // Client wraps the upstream SDK.
+// APIError is the SDK's structured API error.
+type APIError = sdk.APIError
+
 type Client struct {
-	* sdk.Client
+	*sdk.Client
 }
 
 // New creates an SDK-backed client.
