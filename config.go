@@ -70,11 +70,6 @@ var help = map[string]string{
 	"theme":             "Theme to use in the forms; valid choices are charm, catppuccin, dracula, and base16",
 	"show-last":         "Show the last saved conversation",
 	"editor":            "Edit the prompt in your $EDITOR; only taken into account if no other args and if STDIN is a TTY",
-	"mcp-servers":       "MCP Servers configurations",
-	"mcp-disable":       "Disable specific MCP servers",
-	"mcp-list":          "List all available MCP servers",
-	"mcp-list-tools":    "List all available tools from enabled MCP servers",
-	"mcp-timeout":       "Timeout for MCP server calls, defaults to 15 seconds",
 }
 
 // Model represents the LLM model used in the API call.
@@ -96,7 +91,7 @@ type API struct {
 	Version   string           `yaml:"version"` // XXX: not used anywhere
 	BaseURL   string           `yaml:"base-url"`
 	Models    map[string]Model `yaml:"models"`
-	User      string           `yaml:"user"`
+	Command   string           `yaml:"command"`
 }
 
 // APIs is a type alias to allow custom YAML decoding.
@@ -186,25 +181,10 @@ type Config struct {
 	DeleteOlderThan     time.Duration
 	User                string
 
-	MCPServers   map[string]MCPServerConfig `yaml:"mcp-servers"`
-	MCPList      bool
-	MCPListTools bool
-	MCPDisable   []string
-	MCPTimeout   time.Duration `yaml:"mcp-timeout" env:"MCP_TIMEOUT"`
 
 	openEditor                                         bool
 	cacheReadFromID, cacheWriteToID, cacheWriteToTitle string
 }
-
-// MCPServerConfig holds configuration for an MCP server.
-type MCPServerConfig struct {
-	Type    string   `yaml:"type"`
-	Command string   `yaml:"command"`
-	Env     []string `yaml:"env"`
-	Args    []string `yaml:"args"`
-	URL     string   `yaml:"url"`
-}
-
 func ensureConfig() (Config, error) {
 	var c Config
 	sp, err := xdg.ConfigFile(filepath.Join("mods", "mods.yml"))
@@ -289,7 +269,6 @@ func defaultConfig() Config {
 			"markdown": defaultMarkdownFormatText,
 			"json":     defaultJSONFormatText,
 		},
-		MCPTimeout: 15 * time.Second,
 	}
 }
 
