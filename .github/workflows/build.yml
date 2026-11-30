@@ -1,4 +1,4 @@
-name: Windows 7 compatibility build
+name: Windows 7 full build and test (Go 1.20.14)
 
 on:
   push:
