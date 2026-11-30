@@ -7,11 +7,10 @@ Target: Windows 7 SP1, x64 and x86, built with Go 1.20.14. Go 1.20 is the last G
 - `openai`: OpenAI-compatible Chat Completions through the Go SDK `github.com/sashabaranov/go-openai v1.27.1`. This is a maintained community SDK, not OpenAI's official `openai-go` SDK; the latter requires Go 1.21 or later.
 - `groq`: Groq's OpenAI-compatible endpoint through the same SDK.
 - `gemini`: retained Mods Gemini API adapter.
-- `agy`: delegates requests to the separately installed official Antigravity CLI using its headless stream-json mode. Mods does not implement Antigravity OAuth or token handling.
 
 There is no NVIDIA provider implementation in the source tree, so none is included.
 
-**Antigravity limitation:** Google's current Antigravity installer documents Windows 10/11, not Windows 7. The `agy` adapter remains in the binary, but an officially supported Antigravity CLI installation is not available on Windows 7.
+**Antigravity:** No Antigravity provider is included. Google documents Antigravity personal OAuth for its own clients, but explicitly says third-party software accessing Antigravity with a consumer login violates its Terms and may result in account suspension. The `cloudcode-pa.googleapis.com/v1internal:*` model calls used by community projects are not documented as a public third-party model API. For third-party use, Google recommends Gemini Enterprise or a Google AI Studio API key.
 
 ## Build and release workflow
 
@@ -26,7 +25,7 @@ The smoke test verifies that Mods starts, prints its version and paths, and reac
 
 ## Compatibility choices
 
-- Provider list reduced to OpenAI, Groq, Gemini, and Antigravity.
+- Provider list reduced to OpenAI, Groq, and Gemini.
 - Anthropic, Cohere, Ollama, MCP, Azure OpenAI and other provider integrations are excluded.
 - OpenAI's official Go SDK currently requires newer Go than 1.20. This Windows 7 build uses the compatible community Go SDK rather than a hand-written HTTP implementation.
 - The existing Gemini adapter is retained; no new Gemini authentication or transport implementation is added.
