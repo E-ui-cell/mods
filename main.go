@@ -15,7 +15,7 @@ import (
 	"github.com/atotto/clipboard"
 	timeago "github.com/caarlos0/timea.go"
 	tea "github.com/charmbracelet/bubbletea"
-	glamour "github.com/charmbracelet/glamour/styles"
+	glamour "github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/mods/internal/cache"
 	"github.com/charmbracelet/x/editor"
