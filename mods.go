@@ -23,10 +23,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/mods/internal/agy"
 	"github.com/charmbracelet/mods/internal/cache"
-	"github.com/charmbracelet/mods/internal/cohere"
 	"github.com/charmbracelet/mods/internal/google"
-	"github.com/charmbracelet/mods/internal/ollama"
 	"github.com/charmbracelet/mods/internal/openai"
 	"github.com/charmbracelet/mods/internal/proto"
 	"github.com/charmbracelet/mods/internal/stream"
@@ -279,8 +278,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 		var mod Model
 		var api API
 		var ccfg openai.Config
-		var cccfg cohere.Config
-		var occfg ollama.Config
 		var gccfg google.Config
 
 		cfg := m.Config
@@ -307,53 +304,29 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 		}
 
 		switch mod.API {
-		case "ollama":
-			occfg = ollama.DefaultConfig()
-			if api.BaseURL != "" {
-				occfg.BaseURL = api.BaseURL
-			}
-		case "anthropic":
-			return modsError{errors.New("Anthropic provider is not included in this build"), "Anthropic provider is not supported in this build"}
-		case "google":
-			key, err := m.ensureKey(api, "GOOGLE_API_KEY", "https://aistudio.google.com/app/apikey")
+		case "agy":
+			// agy owns sign-in, cached credentials, model access and tool execution.
+		case "gemini":
+			key, err := m.ensureKey(api, "GEMINI_API_KEY", "https://aistudio.google.com/app/apikey")
 			if err != nil {
-				return modsError{err, "Google authentication failed"}
+				return modsError{err, "Gemini authentication failed"}
 			}
 			gccfg = google.DefaultConfig(mod.Name, key)
 			gccfg.ThinkingBudget = mod.ThinkingBudget
-		case "cohere":
-			key, err := m.ensureKey(api, "COHERE_API_KEY", "https://dashboard.cohere.com/api-keys")
+		case "groq":
+			key, err := m.ensureKey(api, "GROQ_API_KEY", "https://console.groq.com/keys")
 			if err != nil {
-				return modsError{err, "Cohere authentication failed"}
+				return modsError{err, "Groq authentication failed"}
 			}
-			cccfg = cohere.DefaultConfig(key)
-			if api.BaseURL != "" {
-				ccfg.BaseURL = api.BaseURL
-			}
-		case "azure", "azure-ad": //nolint:goconst
-			key, err := m.ensureKey(api, "AZURE_OPENAI_KEY", "https://aka.ms/oai/access")
-			if err != nil {
-				return modsError{err, "Azure authentication failed"}
-			}
-			ccfg = openai.Config{
-				AuthToken: key,
-				BaseURL:   api.BaseURL,
-			}
-			if mod.API == "azure-ad" {
-				ccfg.APIType = "azure-ad"
-			}
-			if api.User != "" {
-				cfg.User = api.User
-			}
-		default:
+			ccfg = openai.Config{AuthToken: key, BaseURL: api.BaseURL}
+		case "openai":
 			key, err := m.ensureKey(api, "OPENAI_API_KEY", "https://platform.openai.com/account/api-keys")
 			if err != nil {
 				return modsError{err, "OpenAI authentication failed"}
 			}
-			ccfg = openai.Config{
-				AuthToken: key,
-				BaseURL:   api.BaseURL,
-			}
+			ccfg = openai.Config{AuthToken: key, BaseURL: api.BaseURL}
+		default:
+			return modsError{fmt.Errorf("unsupported API provider %q", mod.API), "Unsupported API provider"}
 		}
 
 		if cfg.HTTPProxy != "" {
@@ -363,8 +336,7 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 			}
 			httpClient := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
 			ccfg.HTTPClient = httpClient
-			cccfg.HTTPClient = httpClient
-			occfg.HTTPClient = httpClient
+			gccfg.HTTPClient = httpClient
 		}
 
 		if mod.MaxChars == 0 {
@@ -377,14 +349,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 		// Release won't have a prefix with a dash, so just putting o1 for match.
 		if strings.HasPrefix(mod.Name, "o1") {
 			cfg.MaxTokens = 0
-		}
-
-		ctx, cancel := context.WithTimeout(m.ctx, config.MCPTimeout)
-		m.cancelRequest = append(m.cancelRequest, cancel)
-
-		tools, err := mcpTools(ctx)
-		if err != nil {
-			return err
 		}
 
 		if err := m.setupStreamContext(content, mod); err != nil {
@@ -400,12 +364,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 			TopP:        ptrOrNil(cfg.TopP),
 			TopK:        ptrOrNil(cfg.TopK),
 			Stop:        cfg.Stop,
-			Tools:       tools,
-			ToolCaller: func(name string, data []byte) (string, error) {
-				ctx, cancel := context.WithTimeout(m.ctx, config.MCPTimeout)
-				m.cancelRequest = append(m.cancelRequest, cancel)
-				return toolCall(ctx, name, data)
-			},
 		}
 		if cfg.MaxTokens > 0 {
 			request.MaxTokens = &cfg.MaxTokens
@@ -413,12 +371,10 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 
 		var client stream.Client
 		switch mod.API {
-		case "google":
+		case "agy":
+			client = agy.New(agy.Config{Command: api.Command})
+		case "gemini":
 			client = google.New(gccfg)
-		case "cohere":
-			client = cohere.New(cccfg)
-		case "ollama":
-			client, err = ollama.New(occfg)
 		default:
 			client = openai.New(ccfg)
 			if cfg.Format && config.FormatAs == "json" {
