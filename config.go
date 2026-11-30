@@ -29,7 +29,7 @@ const (
 )
 
 var help = map[string]string{
-	"api":               "OpenAI compatible REST API (openai, localai, anthropic, ...)",
+	"api":               "OpenAI-compatible REST API (openai, localai, ...)",
 	"apis":              "Aliases and endpoints for OpenAI compatible REST API",
 	"http-proxy":        "HTTP proxy to use for API requests",
 	"model":             "Default model (gpt-3.5-turbo, gpt-4, ggml-gpt4all-j...)",
