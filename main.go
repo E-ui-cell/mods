@@ -78,6 +78,15 @@ var (
 		Example:       randomExample(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			config.Prefix = removeWhitespace(strings.Join(args, " "))
+
+			if config.ListRoles {
+				listRoles()
+				return nil
+			}
+			if config.ShowHelp {
+				return cmd.Usage()
+			}
+
 			if config.Dirs {
 				if len(args) > 0 {
 					switch args[0] {
@@ -182,14 +191,7 @@ var (
 				}
 			}
 
-			if config.ShowHelp {
-				return cmd.Usage()
-			}
 
-			if config.ListRoles {
-				listRoles()
-				return nil
-			}
 			if config.List {
 				return listConversations(config.Raw)
 			}
@@ -297,7 +299,6 @@ func initFlags() {
 		config.FormatText[config.FormatAs] = defaultConfig().FormatText[config.FormatAs]
 	}
 
-	}
 
 	rootCmd.MarkFlagsMutuallyExclusive(
 		"settings",
