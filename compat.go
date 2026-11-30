@@ -5,6 +5,15 @@ import (
 	"sync"
 )
 
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
 func containsString(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {
