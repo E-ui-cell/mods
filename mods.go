@@ -23,7 +23,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/mods/internal/agy"
 	"github.com/charmbracelet/mods/internal/cache"
 	"github.com/charmbracelet/mods/internal/google"
 	"github.com/charmbracelet/mods/internal/openai"
@@ -304,8 +303,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 		}
 
 		switch mod.API {
-		case "agy":
-			// agy owns sign-in, cached credentials, model access and tool execution.
 		case "gemini":
 			key, err := m.ensureKey(api, "GEMINI_API_KEY", "https://aistudio.google.com/app/apikey")
 			if err != nil {
@@ -371,8 +368,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 
 		var client stream.Client
 		switch mod.API {
-		case "agy":
-			client = agy.New(agy.Config{Command: api.Command})
 		case "gemini":
 			client = google.New(gccfg)
 		default:
