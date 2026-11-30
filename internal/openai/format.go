@@ -1,38 +1,10 @@
 package openai
 
 import (
-	"fmt"
 
 	"github.com/charmbracelet/mods/internal/proto"
-	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/openai/openai-go"
-	"github.com/openai/openai-go/shared/constant"
 )
-
-func fromMCPTools(mcps map[string][]mcp.Tool) []openai.ChatCompletionToolParam {
-	var tools []openai.ChatCompletionToolParam
-	for name, serverTools := range mcps {
-		for _, tool := range serverTools {
-			params := map[string]any{
-				"type":       "object",
-				"properties": tool.InputSchema.Properties,
-			}
-			if len(tool.InputSchema.Required) > 0 {
-				params["required"] = tool.InputSchema.Required
-			}
-
-			tools = append(tools, openai.ChatCompletionToolParam{
-				Type: constant.Function("function"),
-				Function: openai.FunctionDefinitionParam{
-					Name:        fmt.Sprintf("%s_%s", name, tool.Name),
-					Description: openai.String(tool.Description),
-					Parameters:  params,
-				},
-			})
-		}
-	}
-	return tools
-}
 
 func fromProtoMessages(input []proto.Message) []openai.ChatCompletionMessageParamUnion {
 	var messages []openai.ChatCompletionMessageParamUnion
