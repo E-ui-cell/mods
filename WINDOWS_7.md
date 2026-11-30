@@ -20,7 +20,7 @@ The Windows workflow uses Go 1.20.14, runs `go mod tidy`, builds and tests the p
 - `mods-win7-amd64.zip`
 - `mods-win7-386.zip`
 
-The workflow artifact is named `mods-windows7-go1.20.14`.
+The workflow artifact is named `mods-windows7-go1.20.14`. Pushing a tag matching `win7-v*` also publishes a GitHub Release with both ZIP packages.
 
 The smoke test verifies that Mods starts, prints its version and paths, and reaches the expected missing-`OPENAI_API_KEY` response in non-interactive mode. It does not make a provider request and does not constitute a runtime test on Windows 7 itself.
 
