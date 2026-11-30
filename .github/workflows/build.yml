@@ -3,12 +3,13 @@ name: Windows 7 compatibility build
 on:
   push:
     branches: [windows-7]
+    tags: ["win7-v*"]
   pull_request:
     branches: [windows-7]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -117,3 +118,13 @@ jobs:
             mods-win7-386.zip
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/win7-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Mods Windows 7 ${{ github.ref_name }}
+          body_path: WINDOWS_7.md
+          files: |
+            mods-win7-amd64.zip
+            mods-win7-386.zip
