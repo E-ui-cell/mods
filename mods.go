@@ -28,7 +28,6 @@ import (
 	"github.com/charmbracelet/mods/internal/openai"
 	"github.com/charmbracelet/mods/internal/proto"
 	"github.com/charmbracelet/mods/internal/stream"
-	"github.com/charmbracelet/x/exp/ordered"
 )
 
 type state int
@@ -471,8 +470,8 @@ type cacheDetailsMsg struct {
 func (m *Mods) findCacheOpsDetails() tea.Cmd {
 	return func() tea.Msg {
 		continueLast := m.Config.ContinueLast || (m.Config.Continue != "" && m.Config.Title == "")
-		readID := ordered.First(m.Config.Continue, m.Config.Show)
-		writeID := ordered.First(m.Config.Title, m.Config.Continue)
+		readID := firstNonEmpty(m.Config.Continue, m.Config.Show)
+		writeID := firstNonEmpty(m.Config.Title, m.Config.Continue)
 		title := writeID
 		model := m.Config.Model
 		api := m.Config.API
