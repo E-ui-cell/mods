@@ -25,11 +25,25 @@ func sortedModelNames(models map[string]Model) []string {
 
 func onceValue[T any](fn func() T) func() T {
 	var once sync.Once
+	var valid bool
+	var panicValue any
 	var value T
+
+	run := func() {
+		defer func() {
+			if !valid {
+				panicValue = recover()
+			}
+		}()
+		value = fn()
+		valid = true
+	}
+
 	return func() T {
-		once.Do(func() {
-			value = fn()
-		})
+		once.Do(run)
+		if !valid {
+			panic(panicValue)
+		}
 		return value
 	}
 }
