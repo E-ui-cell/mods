@@ -8,9 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"runtime/debug"
 	"runtime/pprof"
-	"slices"
 	"strings"
 
 	"github.com/atotto/clipboard"
@@ -341,7 +341,7 @@ func main() {
 		handleError(modsError{err, "Could not load your configuration file."})
 		// if user is editing the settings, only print out the error, but do
 		// not exit.
-		if !slices.Contains(os.Args, "--settings") {
+		if !containsString(os.Args, "--settings") {
 			os.Exit(1)
 		}
 	}
@@ -638,7 +638,7 @@ func roleNames(prefix string) []string {
 		}
 		roles = append(roles, role)
 	}
-	slices.Sort(roles)
+	sort.Strings(roles)
 	return roles
 }
 
@@ -793,7 +793,7 @@ func askInfo() error {
 			// `--ask-model`:
 			if !config.AskModel &&
 				(config.API == "" || config.API == api.Name) &&
-				(config.Model == name || slices.Contains(model.Aliases, config.Model)) {
+				(config.Model == name || containsString(model.Aliases, config.Model)) {
 				// if it is, adjusts api and model so its cheaper later on.
 				config.API = api.Name
 				config.Model = name
