@@ -8,9 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"runtime/debug"
 	"runtime/pprof"
+	"sort"
 	"strings"
 
 	"github.com/atotto/clipboard"
