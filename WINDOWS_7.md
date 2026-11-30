@@ -1,44 +1,37 @@
-# Windows 7 build status
+# Windows 7 release
 
-Target: Windows 7 using Go 1.20, the last Go toolchain line that officially supports Windows 7.
+Target: Windows 7 SP1, x64 and x86, built with Go 1.20.14. Go 1.20 is the last Go release line that supports Windows 7.
 
-## Provider set on this branch
+## Included providers
 
-The configured providers are intentionally limited to:
+- `openai`: OpenAI-compatible Chat Completions through the Go SDK `github.com/sashabaranov/go-openai v1.27.1`. This is a maintained community SDK, not OpenAI's official `openai-go` SDK; the latter requires Go 1.21 or later.
+- `groq`: Groq's OpenAI-compatible endpoint through the same SDK.
+- `gemini`: retained Mods Gemini API adapter.
+- `agy`: delegates requests to the separately installed official Antigravity CLI using its headless stream-json mode. Mods does not implement Antigravity OAuth or token handling.
 
-- `openai`: official OpenAI Go SDK.
-- `gemini`: Gemini Developer API adapter.
-- `groq`: OpenAI-compatible endpoint using the OpenAI Go SDK.
-- `agy`: launches the official Antigravity CLI in documented headless mode (`agy -p ... --output-format stream-json`).
+There is no NVIDIA provider implementation in the source tree, so none is included.
 
-The `agy` adapter delegates authentication, credential storage, model access, and agent tools to the installed Antigravity CLI. It does not read or extract OAuth tokens itself. The CLI reuses its cached sign-in; its settings live under the user's `.gemini/antigravity-cli/` directory. The `agy` executable must be installed separately and available on `PATH`, or configured with an explicit `apis.agy.command`.
+**Antigravity limitation:** Google's current Antigravity installer documents Windows 10/11, not Windows 7. The `agy` adapter remains in the binary, but an officially supported Antigravity CLI installation is not available on Windows 7.
 
-There is no NVIDIA provider entry or NVIDIA-specific adapter in the source tree, so none was added. Other provider integrations and MCP support have been removed from this branch.
+## Build and release workflow
 
-## Windows startup handling
+The Windows workflow uses Go 1.20.14, runs `go mod tidy`, builds and tests the project, and performs a startup smoke test on a current Windows Server runner. It then creates two self-contained executable packages:
 
-- Non-interactive and utility commands avoid starting the interactive terminal UI.
-- The Windows Actions workflow builds `mods.exe`, checks `--version` and `--dirs`, then runs a non-interactive request with no OpenAI key. The smoke test expects Mods to reach the missing-`OPENAI_API_KEY` error instead of failing during startup.
-- The smoke test does not make a provider API request and does not verify an authenticated model response.
+- `mods-win7-amd64.zip`
+- `mods-win7-386.zip`
 
-## Windows 7 build blockers
+The workflow artifact is named `mods-windows7-go1.20.14`.
 
-This branch is not a Go 1.20 build yet. The root module and remaining dependencies still require newer Go versions, including:
+The smoke test verifies that Mods starts, prints its version and paths, and reaches the expected missing-`OPENAI_API_KEY` response in non-interactive mode. It does not make a provider request and does not constitute a runtime test on Windows 7 itself.
 
-- Go 1.25 in the root `go.mod`.
-- OpenAI Go SDK v1.12.0 (Go 1.21).
-- modernc SQLite v1.46.1 (Go 1.24).
-- `charmbracelet/x/editor` v0.2.0 and `charmbracelet/x/term` v0.2.2 (Go 1.24).
-- `golang.org/x/sys` v0.38.0, `x/crypto` v0.43.0, `x/net` v0.46.0, and `x/text` v0.30.0 (Go 1.24).
+## Compatibility choices
 
-Changing only the root `go` directive cannot make these modules Go 1.20-compatible.
+- Provider list reduced to OpenAI, Groq, Gemini, and Antigravity.
+- Anthropic, Cohere, Ollama, MCP, Azure OpenAI and other provider integrations are excluded.
+- OpenAI's official Go SDK currently requires newer Go than 1.20. This Windows 7 build uses the compatible community Go SDK rather than a hand-written HTTP implementation.
+- The existing Gemini adapter is retained; no new Gemini authentication or transport implementation is added.
+- The binary is built with `CGO_ENABLED=0` to avoid a separate C runtime dependency.
 
-## Provider implementation constraint
+## Verification status
 
-Keep provider-specific code as thin adapters around maintained upstream SDKs or official provider CLIs. Do not add replacement HTTP clients, SSE parsers, authentication flows, or provider protocols.
-
-## Remaining work
-
-1. Find Go 1.20-compatible versions of the remaining UI, storage, and OpenAI SDK dependencies, verifying that the existing adapter code still matches those versions.
-2. Build with Go 1.20 for Windows and resolve actual compiler errors without hand-writing provider clients.
-3. Verify the resulting executable on Windows 7. No Windows 7 binary has been produced or tested yet.
+A Go 1.20.14 build is configured in GitHub Actions. The resulting artifact must be downloaded and tested on an actual Windows 7 SP1 machine before claiming Windows 7 runtime compatibility. The current Actions runner is newer Windows Server, not Windows 7.
