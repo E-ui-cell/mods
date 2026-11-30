@@ -33,7 +33,7 @@ func (c ToolCallStatus) String() string {
 	sb.WriteString(fmt.Sprintf("\n> Ran tool: `%s`\n", c.Name))
 	if c.Err != nil {
 		sb.WriteString(">\n> *Failed*:\n> ```\n")
-		for line := range strings.SplitSeq(c.Err.Error(), "\n") {
+		for _, line := range strings.Split(c.Err.Error(), "\n") {
 			sb.WriteString("> " + line)
 		}
 		sb.WriteString("\n> ```\n")
