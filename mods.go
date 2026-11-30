@@ -23,7 +23,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/mods/internal/anthropic"
 	"github.com/charmbracelet/mods/internal/cache"
 	"github.com/charmbracelet/mods/internal/cohere"
 	"github.com/charmbracelet/mods/internal/google"
@@ -280,7 +279,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 		var mod Model
 		var api API
 		var ccfg openai.Config
-		var accfg anthropic.Config
 		var cccfg cohere.Config
 		var occfg ollama.Config
 		var gccfg google.Config
@@ -315,14 +313,7 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 				occfg.BaseURL = api.BaseURL
 			}
 		case "anthropic":
-			key, err := m.ensureKey(api, "ANTHROPIC_API_KEY", "https://console.anthropic.com/settings/keys")
-			if err != nil {
-				return modsError{err, "Anthropic authentication failed"}
-			}
-			accfg = anthropic.DefaultConfig(key)
-			if api.BaseURL != "" {
-				accfg.BaseURL = api.BaseURL
-			}
+			return modsError{errors.New("Anthropic provider is not included in this build"), "Anthropic provider is not supported in this build"}
 		case "google":
 			key, err := m.ensureKey(api, "GOOGLE_API_KEY", "https://aistudio.google.com/app/apikey")
 			if err != nil {
@@ -372,7 +363,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 			}
 			httpClient := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
 			ccfg.HTTPClient = httpClient
-			accfg.HTTPClient = httpClient
 			cccfg.HTTPClient = httpClient
 			occfg.HTTPClient = httpClient
 		}
@@ -423,8 +413,6 @@ func (m *Mods) startCompletionCmd(content string) tea.Cmd {
 
 		var client stream.Client
 		switch mod.API {
-		case "anthropic":
-			client = anthropic.New(accfg)
 		case "google":
 			client = google.New(gccfg)
 		case "cohere":
