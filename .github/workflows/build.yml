@@ -26,6 +26,51 @@ jobs:
       - name: Build
         run: go build -v ./...
 
+      - name: Build Windows executable
+        if: runner.os == 'Windows'
+        run: go build -o mods.exe .
+
+      - name: Windows startup smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:OPENAI_API_KEY = ""
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP "mods-appdata"
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+
+          & .\mods.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "mods --version failed" }
+
+          & .\mods.exe --dirs
+          if ($LASTEXITCODE -ne 0) { throw "mods --dirs failed" }
+
+          $psi = [System.Diagnostics.ProcessStartInfo]::new()
+          $psi.FileName = (Resolve-Path .\mods.exe).Path
+          $psi.Arguments = '--raw "windows startup smoke"'
+          $psi.UseShellExecute = $false
+          $psi.RedirectStandardInput = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+
+          $proc = [System.Diagnostics.Process]::new()
+          $proc.StartInfo = $psi
+          if (-not $proc.Start()) { throw "Could not start mods.exe" }
+          $proc.StandardInput.Close()
+          $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+          $stderrTask = $proc.StandardError.ReadToEndAsync()
+          if (-not $proc.WaitForExit(20000)) {
+            $proc.Kill()
+            throw "mods.exe hung during non-interactive startup"
+          }
+
+          $output = $stdoutTask.GetAwaiter().GetResult() + "`n" + $stderrTask.GetAwaiter().GetResult()
+          if ($output -match "Couldn't start Bubble Tea program") {
+            throw "mods.exe failed while starting its runtime: $output"
+          }
+          if ($proc.ExitCode -eq 0 -or $output -notmatch "OPENAI_API_KEY") {
+            throw "mods.exe did not reach the expected missing-key response: $output"
+          }
+
       - name: Test
         run: go test -v -cover -timeout=30s ./...
 
