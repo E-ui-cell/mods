@@ -1,148 +1,157 @@
-// Package openai implements [stream.Stream] for OpenAI.
+// Package openai adapts the OpenAI-compatible Chat Completions SDK
+// to Mods' provider stream interface.
 package openai
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 
+	sdk "github.com/sashabaranov/go-openai"
 	"github.com/charmbracelet/mods/internal/proto"
 	"github.com/charmbracelet/mods/internal/stream"
-	"github.com/openai/openai-go"
-	"github.com/openai/openai-go/option"
-	"github.com/openai/openai-go/packages/ssestream"
-	"github.com/openai/openai-go/shared"
 )
 
-var _ stream.Client = &Client{}
+var _ stream.Client = (*Client)(nil)
 
-// Client is the openai client.
-type Client struct {
-	*openai.Client
-}
-
-// Config represents the configuration for the OpenAI API client.
+// Config configures the upstream OpenAI-compatible Go SDK.
 type Config struct {
 	AuthToken  string
 	BaseURL    string
-	HTTPClient interface {
-		Do(*http.Request) (*http.Response, error)
-	}
+	HTTPClient *http.Client
 }
 
-// DefaultConfig returns the default configuration for the OpenAI API client.
-func DefaultConfig(authToken string) Config {
-	return Config{
-		AuthToken: authToken,
-	}
+// Client wraps the upstream SDK.
+type Client struct {
+	* sdk.Client
 }
 
-// New creates a new [Client] with the given [Config].
+// New creates an SDK-backed client.
 func New(config Config) *Client {
-	opts := []option.RequestOption{}
-
-	if config.HTTPClient != nil {
-		opts = append(opts, option.WithHTTPClient(config.HTTPClient))
-	}
-
-	opts = append(opts, option.WithAPIKey(config.AuthToken))
+	sdkConfig := sdk.DefaultConfig(config.AuthToken)
 	if config.BaseURL != "" {
-		opts = append(opts, option.WithBaseURL(config.BaseURL))
+		sdkConfig.BaseURL = config.BaseURL
 	}
-	client := openai.NewClient(opts...)
-	return &Client{
-		Client: &client,
+	if config.HTTPClient != nil {
+		sdkConfig.HTTPClient = config.HTTPClient
 	}
+	return &Client{Client: sdk.NewClientWithConfig(sdkConfig)}
 }
 
-// Request makes a new request and returns a stream.
+// Request starts a streamed Chat Completions request.
 func (c *Client) Request(ctx context.Context, request proto.Request) stream.Stream {
-	body := openai.ChatCompletionNewParams{
+	body := sdk.ChatCompletionRequest{
 		Model:    request.Model,
-		User:     openai.String(request.User),
+		User:     request.User,
 		Messages: fromProtoMessages(request.Messages),
+		Stop:     request.Stop,
+		Stream:   true,
 	}
-
 	if request.Temperature != nil {
-		body.Temperature = openai.Float(*request.Temperature)
+		body.Temperature = float32(*request.Temperature)
 	}
 	if request.TopP != nil {
-		body.TopP = openai.Float(*request.TopP)
-	}
-	body.Stop = openai.ChatCompletionNewParamsStopUnion{
-		OfStringArray: request.Stop,
+		body.TopP = float32(*request.TopP)
 	}
 	if request.MaxTokens != nil {
-		body.MaxTokens = openai.Int(*request.MaxTokens)
+		body.MaxTokens = int(*request.MaxTokens)
 	}
 	if request.API == "openai" && request.ResponseFormat != nil && *request.ResponseFormat == "json" {
-		body.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
-			OfJSONObject: &shared.ResponseFormatJSONObjectParam{},
+		body.ResponseFormat = &sdk.ChatCompletionResponseFormat{
+			Type: sdk.ChatCompletionResponseFormatTypeJSONObject,
 		}
 	}
 
-	s := &Stream{
-		stream:   c.Chat.Completions.NewStreaming(ctx, body),
-		request:  body,
-		messages: request.Messages,
+	upstream, err := c.CreateChatCompletionStream(ctx, body)
+	if err != nil {
+		return &ResponseStream{
+			messages: append([]proto.Message(nil), request.Messages...),
+			err:      err,
+			done:     true,
+		}
 	}
-	s.factory = func() *ssestream.Stream[openai.ChatCompletionChunk] {
-		return c.Chat.Completions.NewStreaming(ctx, s.request)
+	return &ResponseStream{
+		upstream: upstream,
+		messages: append([]proto.Message(nil), request.Messages...),
 	}
-	return s
 }
 
-// Stream openai stream.
-type Stream struct {
-	done     bool
-	request  openai.ChatCompletionNewParams
-	stream   *ssestream.Stream[openai.ChatCompletionChunk]
-	factory  func() *ssestream.Stream[openai.ChatCompletionChunk]
-	message  openai.ChatCompletionAccumulator
+// ResponseStream converts SDK stream events into Mods chunks.
+type ResponseStream struct {
+	upstream *sdk.ChatCompletionStream
 	messages []proto.Message
+	output   strings.Builder
+	current  proto.Chunk
+	err      error
+	done     bool
+	stored   bool
 }
 
-// CallTools implements stream.Stream.
-func (s *Stream) CallTools() []proto.ToolCallStatus { return nil }
+// Next advances the upstream stream.
+func (s *ResponseStream) Next() bool {
+	if s.done || s.upstream == nil {
+		return false
+	}
 
-// Close implements stream.Stream.
-func (s *Stream) Close() error { return s.stream.Close() } //nolint:wrapcheck
+	event, err := s.upstream.Recv()
+	if err != nil {
+		s.done = true
+		if !errors.Is(err, io.EOF) {
+			s.err = err
+		}
+		s.storeAssistantMessage()
+		return false
+	}
 
-// Current implements stream.Stream.
-func (s *Stream) Current() (proto.Chunk, error) {
-	event := s.stream.Current()
-	s.message.AddChunk(event)
+	s.current = proto.Chunk{}
 	if len(event.Choices) > 0 {
-		return proto.Chunk{
-			Content: event.Choices[0].Delta.Content,
-		}, nil
+		s.current.Content = event.Choices[0].Delta.Content
+		if s.current.Content != "" {
+			s.output.WriteString(s.current.Content)
+		}
 	}
-	return proto.Chunk{}, stream.ErrNoContent
+	return true
 }
 
-// Err implements stream.Stream.
-func (s *Stream) Err() error { return s.stream.Err() } //nolint:wrapcheck
-
-// Messages implements stream.Stream.
-func (s *Stream) Messages() []proto.Message { return s.messages }
-
-// Next implements stream.Stream.
-func (s *Stream) Next() bool {
-	if s.done {
-		s.done = false
-		s.stream = s.factory()
-		s.message = openai.ChatCompletionAccumulator{}
+// Current returns the most recently received text chunk.
+func (s *ResponseStream) Current() (proto.Chunk, error) {
+	if s.current.Content == "" {
+		return proto.Chunk{}, stream.ErrNoContent
 	}
+	return s.current, nil
+}
 
-	if s.stream.Next() {
-		return true
+// Close closes the SDK stream.
+func (s *ResponseStream) Close() error {
+	if s.upstream == nil {
+		return nil
 	}
+	return s.upstream.Close()
+}
 
-	s.done = true
-	if len(s.message.Choices) > 0 {
-		msg := s.message.Choices[0].Message.ToParam()
-		s.request.Messages = append(s.request.Messages, msg)
-		s.messages = append(s.messages, toProtoMessage(msg))
+// Err returns the upstream streaming error.
+func (s *ResponseStream) Err() error { return s.err }
+
+// Messages returns the conversation including the completed assistant reply.
+func (s *ResponseStream) Messages() []proto.Message {
+	return append([]proto.Message(nil), s.messages...)
+}
+
+// CallTools is currently empty because this provider build does not expose Mods tools.
+func (s *ResponseStream) CallTools() []proto.ToolCallStatus { return nil }
+
+func (s *ResponseStream) storeAssistantMessage() {
+	if s.stored {
+		return
 	}
-
-	return false
+	s.stored = true
+	if s.output.Len() == 0 {
+		return
+	}
+	s.messages = append(s.messages, proto.Message{
+		Role:    proto.RoleAssistant,
+		Content: s.output.String(),
+	})
 }
