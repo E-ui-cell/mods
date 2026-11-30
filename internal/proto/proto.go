@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mark3labs/mcp-go/mcp"
+
 )
 
 // Roles.
@@ -68,14 +68,12 @@ type Request struct {
 	API            string
 	Model          string
 	User           string
-	Tools          map[string][]mcp.Tool
 	Temperature    *float64
 	TopP           *float64
 	TopK           *int64
 	Stop           []string
 	MaxTokens      *int64
 	ResponseFormat *string
-	ToolCaller     func(name string, data []byte) (string, error)
 }
 
 // Conversation is a conversation.
